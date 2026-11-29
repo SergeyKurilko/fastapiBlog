@@ -1,17 +1,21 @@
-from sqlalchemy import create_engine
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.orm import DeclarativeBase
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
-DB_URL = "sqlite:///./fastapi_blog.db"
+DB_URL = "sqlite+aiosqlite:///./fastapi_blog.db"
 
-engine = create_engine(url=DB_URL, connect_args={"check_same_thread": False}, echo=True)
+engine = create_async_engine(url=DB_URL, connect_args={"check_same_thread": False}, echo=True)
 
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
+SessionLocal = async_sessionmaker(
+    bind=engine,
+    class_=AsyncSession,
+    expire_on_commit=False,
+)
 
 class Base(DeclarativeBase):
     pass
 
-def get_db_session():
-    with SessionLocal() as db_session:
+async def get_db_session():
+    async with SessionLocal() as db_session:
         yield db_session
 
 
