@@ -58,6 +58,11 @@
             </div>
             <!-- Navbar Right Side -->
             <div class="navbar-nav">
+              <button class="btn btn-outline-light mb-2 mb-md-0 me-md-2"
+                type="button"
+                data-bs-toggle="modal"
+                data-bs-target="#createPostModal">Новый пост
+              </button>
               <a class="btn btn-outline-light mb-2 mb-md-0 me-md-2" href="#">Вход</a>
               <a class="btn btn-light mb-2 mb-md-0 me-md-3" href="#">Регистрация</a>
               <div class="nav-item dropdown">
@@ -103,6 +108,92 @@
         </p>
       </div>
     </footer>
+    <!-- Модальное окно для создания поста -->
+    <div class="modal fade"
+          id="createPostModal"
+          tabindex="-1"
+          aria-labelledby="createPostModalLabel"
+          aria-hidden="true">
+      <div class="modal-dialog">
+      <div class="modal-content">
+          <div class="modal-header">
+          <h5 class="modal-title" id="createPostModalLabel">Добавление поста</h5>
+          <button type="button"
+                  class="btn-close"
+                  data-bs-dismiss="modal"
+                  aria-label="Close"></button>
+          </div>
+          <form id="createPostForm">
+          <div class="modal-body">
+              <div class="mb-3">
+              <label for="title" class="form-label">Заголовок</label>
+              <input type="text" class="form-control" id="title" name="title" required>
+              </div>
+              <div class="mb-3">
+              <label for="content" class="form-label">Контент</label>
+              <textarea class="form-control" id="content" name="content" rows="5" required></textarea>
+              </div>
+          </div>
+          <div class="modal-footer">
+              <button type="button"
+                      class="btn btn-outline-secondary"
+                      data-bs-dismiss="modal">Отменить</button>
+              <button type="submit" class="btn btn-primary">Опубликовать</button>
+          </div>
+          </form>
+      </div>
+      </div>
+    </div>
+
+    <!-- Модальное окно для сообщения об успехе -->
+    <div class="modal fade"
+            id="successModal"
+            tabindex="-1"
+            aria-labelledby="successModalLabel"
+            aria-hidden="true">
+        <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+            <h5 class="modal-title" id="successModalLabel">Успех</h5>
+            <button type="button"
+                    class="btn-close btn-close-white"
+                    data-bs-dismiss="modal"
+                    aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+            <p id="successMessage" class="fs-5"></p>
+            </div>
+            <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
+            </div>
+        </div>
+        </div>
+    </div>
+
+    <!-- Модальное окно для сообщения об ошибке -->
+    <div class="modal fade"
+            id="errorModal"
+            tabindex="-1"
+            aria-labelledby="errorModalLabel"
+            aria-hidden="true">
+        <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-danger text-white">
+            <h5 class="modal-title" id="errorModalLabel">Ошибка</h5>
+            <button type="button"
+                    class="btn-close btn-close-white"
+                    data-bs-dismiss="modal"
+                    aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+            <p id="errorMessage" class="fs-5"></p>
+            </div>
+            <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Закрыть</button>
+            </div>
+        </div>
+        </div>
+    </div>
 
     <!-- Установка текущего года для footer -->
     <script>document.getElementById('current_year').textContent = new Date().getFullYear();</script>
@@ -136,5 +227,76 @@
       // Initialize
       setTheme(localStorage.getItem('theme') || 'auto');
     </script>
+
+    <script type="module">
+      import {
+      getErrorMessage,
+      hideModal,
+      showModal,
+      } from "/static/js/utils.js";
+
+      const createPostForm = document.getElementById("createPostForm");
+
+      createPostForm.addEventListener("submit", async (event) => {
+      // Остановка стандартного submit
+      event.preventDefault();
+
+      // Сбираем значения из формы {title: "...", content: "..."}
+      const formData = new FormData(createPostForm);
+      const postData = Object.fromEntries(formData.entries());
+
+      // Временно! - пока нет регистрации пользователя
+      postData.user_id = 1;
+
+      try {
+          // POST-запрос к API в виде JSON
+          const response = await fetch("/api/posts", {
+          method: "POST",
+          headers: {
+              "Content-Type": "application/json",
+          },
+          body: JSON.stringify(postData),
+          });
+
+          if (response.ok) {
+          const data = await response.json();
+          document.getElementById("successMessage").textContent =
+              `Пост "${data.title}" успешно создан!`;
+
+          hideModal("createPostModal");
+          showModal("successModal");
+
+          // Очистка формы
+          createPostForm.reset();
+
+          // Перезагружаем страницу при событии hidden.bs.modal
+          document
+              .getElementById("successModal")
+              .addEventListener(
+              "hidden.bs.modal",
+              () => {
+                  window.location.reload();
+              },
+              { once: true },
+              );
+          } else {
+          const error = await response.json();
+          document.getElementById("errorMessage").textContent =
+              getErrorMessage(error);
+
+          hideModal("createPostModal");
+          showModal("errorModal");
+          }
+      } catch (error) {
+          document.getElementById("errorMessage").textContent =
+          "Ошибка. Пожалуйста обновите страницу и попробуйте еще раз.";
+          showModal("errorModal");
+      }
+      });
+    </script>
+
+  {% block extra_scripts %}
+  {% endblock extra_scripts %}
+
   </body>
 </html>

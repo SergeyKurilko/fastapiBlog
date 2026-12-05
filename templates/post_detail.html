@@ -18,4 +18,187 @@
       </div>
     </div>
   </article>
+
+  {% if post.user_id == 1 %}
+    <div class="post-actions mt-3 pt-3 border-top">
+    <button type="button"
+            class="btn btn-outline-secondary me-1"
+            data-bs-toggle="modal"
+            data-bs-target="#editModal">Редактировать</button>
+    <button type="button"
+            class="btn btn-outline-danger"
+            data-bs-toggle="modal"
+            data-bs-target="#deleteModal">Удалить</button>
+    </div>
+  {% endif %}
+
+  <!-- Модальное окно для редактирования поста -->
+  <div class="modal fade"
+       id="editModal"
+       tabindex="-1"
+       aria-labelledby="editModalLabel"
+       aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h5 class="modal-title" id="editModalLabel">Редактировать пост</h5>
+          <button type="button"
+                  class="btn-close"
+                  data-bs-dismiss="modal"
+                  aria-label="Close"></button>
+        </div>
+        <form id="editPostForm">
+          <div class="modal-body">
+            <input type="hidden" name="post_id" value="{{ post.id }}">
+            <div class="mb-3">
+              <label for="editTitle" class="form-label">Заголовок</label>
+              <input type="text"
+                     class="form-control"
+                     id="editTitle"
+                     name="title"
+                     value="{{ post.title }}"
+                     required>
+            </div>
+            <div class="mb-3">
+              <label for="editContent" class="form-label">Текст</label>
+              <textarea class="form-control"
+                        id="editContent"
+                        name="content"
+                        rows="5"
+                        required>{{ post.content }}</textarea>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button"
+                    class="btn btn-outline-secondary"
+                    data-bs-dismiss="modal">Отменить</button>
+            <button type="submit" class="btn btn-primary">Сохранить</button>
+          </div>
+        </form>
+      </div>
+    </div>
+</div>
+
+<!-- Модальное окно для подтверждения удаления поста -->
+<div class="modal fade"
+     id="deleteModal"
+     tabindex="-1"
+     aria-labelledby="deleteModalLabel"
+     aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header bg-danger text-white">
+        <h5 class="modal-title" id="deleteModalLabel">Удалить пост?</h5>
+        <button type="button"
+                class="btn-close btn-close-white"
+                data-bs-dismiss="modal"
+                aria-label="Close"></button>
+      </div>
+      <div class="modal-body">
+        <p class="fs-5">Вы уверены? Это действие нельзя будет отменить.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button"
+                class="btn btn-outline-secondary"
+                data-bs-dismiss="modal">Отменить</button>
+        <button type="button" class="btn btn-danger" id="confirmDelete">Да, удалить пост</button>
+      </div>
+    </div>
+  </div>
+</div>
+
 {% endblock content %}
+
+{% block extra_scripts %}
+  <script type="module">
+    import {
+      getErrorMessage,
+      hideModal,
+      showModal,
+    } from "/static/js/utils.js";
+
+    // ID поста из шаблона Jinja2
+    const postId = {{ post.id }};
+
+    const editPostForm = document.getElementById("editPostForm");
+    editPostForm.addEventListener("submit", async (event) => {
+      // Остановка стандартного submit
+      event.preventDefault();
+
+      // Сбираем значения из формы
+      const formData = new FormData(editPostForm);
+      const postData = Object.fromEntries(formData.entries());
+
+      // Удаляем post_id из postData - он передается как path-параметр в url (/api/posts/{postId})
+      delete postData.post_id;
+
+      try {
+        // PATCH для частичного изменения поста нужны только title и/или content
+        const response = await fetch(`/api/posts/${postId}`, {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(postData),
+        });
+
+        if (response.ok) {
+          document.getElementById("successMessage").textContent =
+            "Пост успешно обновлен!";
+
+          hideModal("editModal");
+          showModal("successModal");
+
+          document
+            .getElementById("successModal")
+            .addEventListener(
+              "hidden.bs.modal",
+              () => {
+                window.location.reload();
+              },
+              { once: true },
+            );
+        } else {
+          const error = await response.json();
+          document.getElementById("errorMessage").textContent =
+            getErrorMessage(error);
+
+          hideModal("editModal");
+          showModal("errorModal");
+        }
+      } catch (error) {
+        document.getElementById("errorMessage").textContent =
+          "Ошибка. Пожалуйста обновите страницу и попробуйте еще раз.";
+        showModal("errorModal");
+      }
+    });
+
+    // Отлов события нажатия на кнопку "Удалить"
+    const deleteButton = document.getElementById("confirmDelete");
+    deleteButton.addEventListener("click", async () => {
+      try {
+        // Для удаления поста body в запросе не нужен. Нужен post_id, который есть в url (/api/posts/{postId})
+        const response = await fetch(`/api/posts/${postId}`, {
+          method: "DELETE",
+        });
+
+        // 204 = No Content (успешный ответ)
+        if (response.status === 204) {
+          // Пост удален, redirect на домашнюю страницу
+          window.location.href = "/";
+        } else {
+          const error = await response.json();
+          document.getElementById("errorMessage").textContent =
+            getErrorMessage(error);
+
+          hideModal("deleteModal");
+          showModal("errorModal");
+        }
+      } catch (error) {
+        document.getElementById("errorMessage").textContent =
+          "Ошибка. Пожалуйста обновите страницу и попробуйте еще раз.";
+        showModal("errorModal");
+      }
+    });
+  </script>
+{% endblock extra_scripts %}

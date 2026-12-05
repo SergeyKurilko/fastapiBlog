@@ -37,7 +37,11 @@ app.mount("/media", StaticFiles(directory="media"), name="media")
 @app.get("/", include_in_schema=False, name="home")
 @app.get("/posts", include_in_schema=False, name="posts")
 async def home_page(request: Request, db: Annotated[AsyncSession, Depends(get_db_session)]):
-    result = await db.execute(select(models.Post).options(selectinload(models.Post.author)))
+    result = await db.execute(
+        select(models.Post)
+        .options(selectinload(models.Post.author))
+        .order_by(models.Post.created_at.desc())
+    )
     posts = result.scalars().all()
     return templates.TemplateResponse(
         request,
@@ -80,6 +84,7 @@ async def user_posts_page(
         select(models.Post)
         .where(models.Post.user_id == user.id)
         .options(selectinload(models.Post.author))
+        .order_by(models.Post.created_at.desc())
     )
     posts_result = await db.execute(posts_stmt)
     posts = posts_result.scalars().all()

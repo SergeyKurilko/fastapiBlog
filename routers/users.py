@@ -65,6 +65,7 @@ async def get_posts_by_user(user_id: int, db: Annotated[AsyncSession, Depends(ge
         select(models.Post)
         .where(models.Post.user_id == user.id)
         .options(selectinload(models.Post.author))
+        .order_by(models.Post.created_at.desc())
     )
     posts_result = await db.execute(posts_stmt)
     posts = posts_result.scalars().all()
