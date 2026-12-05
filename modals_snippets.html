@@ -276,7 +276,7 @@
       event.preventDefault();
 
       // Сбираем значения из формы
-      const formData = new FormData(editForm);
+      const formData = new FormData(editPostForm);
       const postData = Object.fromEntries(formData.entries());
 
       // Удаляем post_id из postData - он передается как path-параметр в url (/api/posts/{postId})
